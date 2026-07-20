@@ -1,9 +1,34 @@
+"""
+module: core.py
+org: Pacific Northwest Seismic Network
+auth: Nathan T. Stevens; Scientific Products Team
+maint: SP Team
+license: CC0 1.0
+purpose: This module contains the core methods used by the `main.py` driver script
+
+"""
+
 from collections import defaultdict
 import numpy as np
 from obspy import UTCDateTime
 from obspy.core.event import Pick
 
 def get_array_metrics(array):
+    """Calculate statistical metrics from a data vector array
+
+    :param array: data vector
+    :type array: numpy.ndarray
+    :return: tuple of statistical measures
+        [0] Number of unmasked, finite values in array
+        [1] Number of unique samples
+        [2] Mean value of unmasked, finite samples
+        [3] Standard deviation of unmasked, finite samples
+        [4] Skewness of unmasked, finite samples
+        [5] Kurtosis (Pearson) of unmasked, finite samples
+    Values [2] - [5] are returned as numpy.NaN scalars if there
+    are fewer than 6 unmasked, finite values in the array
+    :rtype: tuple
+    """    
     # Use only unmasked values
     if isinstance(array, np.ma.MaskedArray):
         x = array[~array.mask]
@@ -34,23 +59,36 @@ def get_array_metrics(array):
     else:
         return (n, b, np.nan, np.nan, np.nan, np.nan, np.nan)
 
-def trace_pick_snr(trace, pick, snr_win, snr_pad):
-    if isinstance(pick, UTCDateTime):
-        pt = pick
-    elif isinstance(pick, Pick):
-        pt = pick.time
+# def trace_pick_snr(trace, pick, snr_win, snr_pad):
+#     if isinstance(pick, UTCDateTime):
+#         pt = pick
+#     elif isinstance(pick, Pick):
+#         pt = pick.time
     
-    _trn = trace.slice(starttime=pt - snr_pad - snr_win, endtime=pt - snr_pad).copy()
-    _trs = trace.slice(starttime=pt, endtime=pt + snr_win).copy()
-    rmsn = np.sqrt(np.mean(np.square(_trn.data)))
-    rmss = np.sqrt(np.mean(np.square(_trs.data)))
-    if rmsn == 0:
-        return 0
-    else:
-        return rmss/rmsn
+#     _trn = trace.slice(starttime=pt - snr_pad - snr_win, endtime=pt - snr_pad).copy()
+#     _trs = trace.slice(starttime=pt, endtime=pt + snr_win).copy()
+#     rmsn = np.sqrt(np.mean(np.square(_trn.data)))
+#     rmss = np.sqrt(np.mean(np.square(_trs.data)))
+#     if rmsn == 0:
+#         return 0
+#     else:
+#         return rmss/rmsn
 
 
 def analyze_trace_data(trace, step=30.):
+    """Wrapper script for get_array_metrics to calculate
+    non-overlapping, sequential windowed metric calculations
+    on an input obspy Trace object.
+
+    :param trace: raw seismic record to analyze
+    :type trace: obspy.core.trace.Trace
+    :param step: moving window size in seconds, defaults to 30.
+    :type step: float, optional
+    :return: dictionary of metric vectors and common trace statistics
+        [stats key] necessary to populate a set of Obspy Trace objects
+        (see main.py)
+    :rtype: dict
+    """    
     tr = trace
     # Use sliding window to sample data
     holder = defaultdict(list)
